@@ -1,7 +1,7 @@
 import pytest
 
-from linx import store
-from linx.model import Link
+from links import store
+from links.model import Link
 
 
 @pytest.fixture

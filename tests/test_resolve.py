@@ -1,5 +1,5 @@
-from linx.model import Link
-from linx.resolve import Ambiguous, Found, NotFound, exact, resolve
+from links.model import Link
+from links.resolve import Ambiguous, Found, NotFound, exact, resolve
 
 WELL = Link("https://wellspringmeds.com/", "vorpal22", ("wellspring",))
 LOPE = Link("https://wellspringmeds.com/products/x", "vorpal22", ("digestion", "loperamide", "stomach"))

@@ -1,6 +1,6 @@
 from conftest import LOCAL_STATE
 
-from linx.chrome import find_profile, open_command, parse_profiles
+from links.chrome import find_profile, open_command, parse_profiles
 
 PROFILES = parse_profiles(LOCAL_STATE)
 

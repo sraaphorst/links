@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from linx.cli import EXIT_AMBIGUOUS, EXIT_ERROR, EXIT_NOT_FOUND, EXIT_OK, main
+from links.cli import EXIT_AMBIGUOUS, EXIT_ERROR, EXIT_NOT_FOUND, EXIT_OK, main
 
 WELL = "https://wellspringmeds.com/"
 LOPE = "https://wellspringmeds.com/products/anti-diarrheal-caplets-200-count"

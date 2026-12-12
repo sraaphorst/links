@@ -1,4 +1,4 @@
-# linx
+# links
 
 `links` is a minimalist command-line bookmark launcher. Type a keyword, and it opens the
 saved URL in the right Chrome profile.
@@ -13,7 +13,7 @@ No dependencies beyond the Python standard library (3.10+).
 ## Install
 
 ```console
-$ pipx install git+https://github.com/sraaphorst/linx    # or, from a clone:
+$ pipx install git+https://github.com/sraaphorst/links    # or, from a clone:
 $ pip install -e .
 ```
 
