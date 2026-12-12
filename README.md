@@ -48,7 +48,25 @@ file and can be the name shown in Chrome's profile picker, the signed-in email, 
 email before `@`, or the folder name. Run `links --profiles` to see what is available. A link
 saved without `--user` opens in Chrome's last-used profile.
 
-On macOS this runs:
+If Chrome's `Local State` can't be read, `--add` still saves the link with a warning, and opening
+explains how to fix it.
+
+#### macOS: "Operation not permitted"
+
+macOS privacy protection can block terminals from reading Chrome's data folder. Two fixes:
+
+1. Give your terminal app Full Disk Access: System Settings > Privacy & Security > Full Disk Access,
+   add Terminal (or iTerm, Ghostty, ...), then quit and reopen it.
+2. Or skip `Local State` and write `~/.links/profiles.json` yourself:
+
+   ```json
+   {"vorpal22": "Profile 2", "sraaphorst": "Default"}
+   ```
+
+   To find a profile's folder, open `chrome://version` in that profile: the last part of
+   "Profile Path" is the folder name. Names in this file are checked before `Local State`.
+
+On macOS opening a link runs:
 
 ```console
 open -na "Google Chrome" --args --profile-directory="Profile 2" URL
@@ -58,7 +76,7 @@ open -na "Google Chrome" --args --profile-directory="Profile 2" URL
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `LINKS_HOME` | `~/.links` | Folder holding `links.db` |
+| `LINKS_HOME` | `~/.links` | Folder holding `links.db` and the optional `profiles.json` |
 | `LINKS_LOCAL_STATE` | Chrome's `Local State` for your OS | Where to read profiles from |
 | `LINKS_CHROME_APP` | `Google Chrome` | macOS app name (e.g. `Google Chrome Beta`) |
 | `LINKS_CHROME_BIN` | `google-chrome` | Chrome binary on Linux |

@@ -83,3 +83,46 @@ def test_reset_rejects_bad_file(env, tmp_path):
 def test_profiles_listing(env, capsys):
     assert main(["--profiles"]) == EXIT_OK
     assert "vorpal22  (Profile 2)" in capsys.readouterr().out
+
+
+@pytest.fixture
+def blocked(env, monkeypatch):
+    """Simulate macOS privacy protection blocking Chrome's Local State."""
+    from links import chrome
+
+    def denied(path=None):
+        raise chrome.ProfilesUnavailable(chrome.local_state_path(), True, "Operation not permitted")
+
+    monkeypatch.setattr(chrome, "load_profiles", denied)
+    return env
+
+
+def test_add_warns_but_saves_when_blocked(blocked, capsys):
+    assert main(["--add", "--user", "vorpal22", "--url", "https://libgen.example", "libgen"]) == EXIT_OK
+    captured = capsys.readouterr()
+    assert "saved: libgen" in captured.out
+    assert "Full Disk Access" in captured.err
+
+
+def test_open_explains_when_blocked(blocked, capsys):
+    main(["--add", "--user", "vorpal22", "--url", "https://libgen.example", "libgen"])
+    capsys.readouterr()
+    assert main(["-n", "libgen"]) == EXIT_ERROR
+    err = capsys.readouterr().err
+    assert "Full Disk Access" in err and "profiles.json" in err and "Traceback" not in err
+
+
+def test_profile_map_works_when_blocked(blocked, capsys):
+    (blocked / "home").mkdir(exist_ok=True)
+    (blocked / "home" / "profiles.json").write_text('{"vorpal22": "Profile 2"}')
+    assert main(["--add", "--user", "vorpal22", "--url", "https://libgen.example", "libgen"]) == EXIT_OK
+    assert capsys.readouterr().err == ""
+    assert main(["-n", "libgen"]) == EXIT_OK
+    assert "--profile-directory=Profile 2" in last_line(capsys)
+
+
+def test_bad_profile_map_is_reported(env, capsys):
+    (env / "home").mkdir(exist_ok=True)
+    (env / "home" / "profiles.json").write_text("[1, 2]")
+    assert main(["--profiles"]) == EXIT_ERROR
+    assert "profiles.json" in capsys.readouterr().err

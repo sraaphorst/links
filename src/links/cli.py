@@ -63,15 +63,48 @@ def format_profile(p: chrome.Profile) -> str:
 
 # ---------- profile handling ----------
 
-def require_profile(wanted: str) -> chrome.Profile:
-    path = chrome.local_state_path()
-    profiles = chrome.load_profiles(path)
+def profile_map_path() -> Path:
+    return store.default_home() / "profiles.json"
+
+
+def unavailable_message(e: chrome.ProfilesUnavailable) -> str:
+    fix = (
+        "macOS is blocking access to Chrome's profile list. Either give your terminal app Full Disk Access\n"
+        "  (System Settings > Privacy & Security > Full Disk Access, then quit and reopen the terminal),\n"
+        if e.permission
+        else f"Chrome's profile list could not be read ({e.detail}). Either fix that, or\n"
+    )
+    return (
+        f"cannot read {e.path}.\n{fix}"
+        f"  or map profile names to Chrome folders yourself in {profile_map_path()}, e.g.\n"
+        '    {"vorpal22": "Profile 2", "sraaphorst": "Default"}\n'
+        "  (open chrome://version in each profile; the last part of 'Profile Path' is the folder)"
+    )
+
+
+def available_profiles() -> tuple[tuple[chrome.Profile, ...], str | None]:
+    """All known profiles (hand-written map first, then Chrome's Local State), and a problem, if any."""
+    try:
+        mapped = chrome.load_profile_map(profile_map_path())
+    except ValueError as e:
+        raise CliError(str(e)) from e
+    try:
+        return mapped + chrome.load_profiles(), None
+    except chrome.ProfilesUnavailable as e:
+        return mapped, unavailable_message(e)
+
+
+def unknown_message(wanted: str, profiles: tuple[chrome.Profile, ...]) -> str:
     if not profiles:
-        raise CliError(f"no Chrome profiles found (looked in {path}); set LINKS_LOCAL_STATE to override")
+        return f"no Chrome profiles found (looked in {chrome.local_state_path()}); set LINKS_LOCAL_STATE to override"
+    return f"unknown Chrome profile '{wanted}'. Available: {', '.join(p.name for p in profiles)}"
+
+
+def require_profile(wanted: str) -> chrome.Profile:
+    profiles, problem = available_profiles()
     found = chrome.find_profile(profiles, wanted)
     if found is None:
-        names = ", ".join(p.name for p in profiles)
-        raise CliError(f"unknown Chrome profile '{wanted}'. Available: {names}")
+        raise CliError(problem or unknown_message(wanted, profiles))
     return found
 
 
@@ -103,13 +136,23 @@ def cmd_add(conn, args) -> int:
         raise CliError("--add needs --url URL")
     if not args.terms:
         raise CliError("--add needs at least one KEYWORD")
+    warning = None
     if args.user:
-        require_profile(args.user)  # catch typos before they are saved
+        # Catch typos before they are saved, but don't block saving when the profile list can't be read.
+        profiles, problem = available_profiles()
+        if chrome.find_profile(profiles, args.user) is None:
+            if profiles and not problem:
+                raise CliError(unknown_message(args.user, profiles))
+            warning = f"links: warning: saved profile '{args.user}' without checking it: " + (
+                problem or unknown_message(args.user, profiles)
+            )
     try:
         link = store.add(conn, args.url, args.user, args.terms)
     except store.StoreError as e:
         raise CliError(str(e)) from e
     print(f"saved: {format_link(link)}")
+    if warning:
+        print(warning, file=sys.stderr)
     return EXIT_OK
 
 
@@ -140,9 +183,13 @@ def cmd_list(conn, args) -> int:
 
 
 def cmd_profiles(_conn, _args) -> int:
-    path = chrome.local_state_path()
-    profiles = chrome.load_profiles(path)
-    print("\n".join(map(format_profile, profiles)) if profiles else f"(no Chrome profiles found in {path})")
+    profiles, problem = available_profiles()
+    if profiles:
+        print("\n".join(map(format_profile, profiles)))
+    if problem:
+        print(f"links: {problem}", file=sys.stderr)
+    elif not profiles:
+        print(f"(no Chrome profiles found in {chrome.local_state_path()})")
     return EXIT_OK
 
 

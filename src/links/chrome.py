@@ -51,12 +51,42 @@ def parse_profiles(local_state: Mapping[str, Any]) -> tuple[Profile, ...]:
     )
 
 
+class ProfilesUnavailable(Exception):
+    """Chrome's profile list exists but could not be read (e.g. blocked by macOS privacy controls)."""
+
+    def __init__(self, path: Path, permission: bool, detail: str):
+        super().__init__(detail)
+        self.path, self.permission, self.detail = path, permission, detail
+
+
 def load_profiles(path: Path | None = None) -> tuple[Profile, ...]:
+    """Profiles from Chrome's Local State. Missing file -> (). Unreadable file -> ProfilesUnavailable."""
     path = path or local_state_path()
     try:
         return parse_profiles(json.loads(path.read_text(encoding="utf-8")))
     except FileNotFoundError:
         return ()
+    except PermissionError as e:
+        raise ProfilesUnavailable(path, True, str(e)) from e
+    except (OSError, ValueError, AttributeError) as e:
+        raise ProfilesUnavailable(path, False, str(e)) from e
+
+
+def parse_profile_map(obj: Any) -> tuple[Profile, ...]:
+    """A hand-written {"friendly name": "Profile directory"} map, e.g. {"vorpal22": "Profile 2"}."""
+    if not isinstance(obj, dict) or not all(isinstance(v, str) for v in obj.values()):
+        raise ValueError('expected a JSON object like {"vorpal22": "Profile 2"}')
+    return tuple(Profile(directory=d, name=n, email="") for n, d in sorted(obj.items()))
+
+
+def load_profile_map(path: Path) -> tuple[Profile, ...]:
+    """Profiles from ~/.links/profiles.json, if it exists. Raises ValueError if it is malformed."""
+    try:
+        return parse_profile_map(json.loads(path.read_text(encoding="utf-8")))
+    except FileNotFoundError:
+        return ()
+    except (OSError, ValueError) as e:
+        raise ValueError(f"cannot read {path}: {e}") from e
 
 
 def find_profile(profiles: Iterable[Profile], wanted: str) -> Profile | None:

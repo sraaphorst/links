@@ -29,3 +29,25 @@ def test_mac_command_without_profile():
 
 def test_linux_command():
     assert open_command("https://x", "Default", "linux") == ["google-chrome", "--profile-directory=Default", "https://x"]
+
+
+def test_unreadable_local_state_raises(tmp_path, monkeypatch):
+    import pathlib
+
+    import pytest
+
+    from links.chrome import ProfilesUnavailable, load_profiles
+
+    def denied(*_a, **_k):
+        raise PermissionError(1, "Operation not permitted")
+
+    monkeypatch.setattr(pathlib.Path, "read_text", denied)
+    with pytest.raises(ProfilesUnavailable) as e:
+        load_profiles(tmp_path / "Local State")
+    assert e.value.permission
+
+
+def test_profile_map():
+    from links.chrome import parse_profile_map
+
+    assert find_profile(parse_profile_map({"vorpal22": "Profile 2"}), "vorpal22").directory == "Profile 2"
